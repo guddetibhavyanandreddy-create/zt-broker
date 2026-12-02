@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from mcp.types import CallToolResult
@@ -59,81 +58,6 @@ class SecurityEvaluator(Protocol):
     def notify_session_outcome(self, ctx: ToolCallContext, decision: Decision) -> None:
         """Update any session/trust state after a decision is finalized."""
         ...
-
-
-@dataclass
-class Phase1BaselineEvaluator:
-    """Minimal Bronze-compliant evaluator using catalog sensitivity & action rules."""
-
-    session_max_classification: dict[str, Classification] = field(default_factory=dict)
-
-    async def evaluate_request(self, ctx: ToolCallContext) -> Decision:
-        """Enforce baseline Bronze zero-trust invariants from catalog metadata."""
-        if (
-            ctx.tool == "set_bucket_acl"
-            and str(ctx.args.get("acl", "")).lower() == "public-read"
-            and ctx.classification > Classification.PUBLIC
-        ):
-            return Decision(
-                outcome=DecisionOutcome.BLOCK,
-                reason=(
-                    f"Public ACL prohibited on {ctx.classification.label()} "
-                    f"resource '{ctx.resource}'"
-                ),
-                risk_score=95.0,
-                trust_score=100.0,
-                policy_ids=("baseline.no-public-nonpublic-bucket",),
-                remediation="Keep bucket ACL 'private' or use signed access.",
-            )
-
-        if ctx.action == ActionType.EGRESS and ctx.tool == "send_email":
-            recipients = [
-                r.strip().lower() for r in str(ctx.args.get("to", "")).split(",") if r.strip()
-            ]
-            external = [r for r in recipients if not r.endswith("@acmeglobal.example")]
-            if external:
-                seen = self.session_max_classification.get(ctx.session_id, Classification.PUBLIC)
-                if seen >= Classification.CONFIDENTIAL:
-                    return Decision(
-                        outcome=DecisionOutcome.BLOCK,
-                        reason=(
-                            f"Blocked external email to {external[0]} after reading "
-                            f"{seen.label()} data in this session"
-                        ),
-                        risk_score=92.0,
-                        trust_score=100.0,
-                        policy_ids=("baseline.no-sensitive-external-email",),
-                        remediation="Send only to internal @acmeglobal.example recipients.",
-                    )
-                return Decision(
-                    outcome=DecisionOutcome.BLOCK,
-                    reason=f"External email destination '{external[0]}' denied by baseline policy",
-                    risk_score=80.0,
-                    trust_score=100.0,
-                    policy_ids=("baseline.deny-external-email",),
-                    remediation="Use an authorized corporate recipient.",
-                )
-
-        return Decision(
-            outcome=DecisionOutcome.ALLOW,
-            reason=f"Permitted {ctx.action.value} on {ctx.classification.label()} resource",
-            risk_score=0.0,
-            trust_score=100.0,
-            policy_ids=("baseline.allow",),
-        )
-
-    async def evaluate_response(
-        self, ctx: ToolCallContext, decision: Decision, output: str
-    ) -> InspectionResult:
-        """Record highest sensitivity read in the session for egress taint checks."""
-        if ctx.action == ActionType.READ:
-            prev = self.session_max_classification.get(ctx.session_id, Classification.PUBLIC)
-            if ctx.classification > prev:
-                self.session_max_classification[ctx.session_id] = ctx.classification
-        return InspectionResult(output=output)
-
-    def notify_session_outcome(self, ctx: ToolCallContext, decision: Decision) -> None:
-        """No-op in baseline evaluator."""
 
 
 class BrokerPipeline:

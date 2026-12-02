@@ -134,3 +134,16 @@ def test_audit_cli_verify_and_export(tmp_path: Path) -> None:
     exported = json.loads(ecs_out.read_text(encoding="utf-8"))
     assert len(exported) == 5
     assert exported[1]["ecs"]["version"] == "8.11"
+
+    res_show = runner.invoke(audit_cli, ["show", str(log_path)])
+    assert res_show.exit_code == 0
+
+    # Resuming an existing AuditWriter appends at the next seq cleanly
+    resumed = AuditWriter(log_path)
+    resumed.initialize()
+    resumed.record_system_event(tool="policy.reload", decision="MONITOR", reason="resumed")
+    assert not verify_audit_log(log_path, public_key_encoded="bad-key!").valid
+    assert not verify_audit_log(tmp_path / "does-not-exist.jsonl").valid
+    empty_log = tmp_path / "empty.jsonl"
+    empty_log.write_text("", encoding="utf-8")
+    assert not verify_audit_log(empty_log).valid

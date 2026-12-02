@@ -1,0 +1,8 @@
+# ZeroTrust AI Broker — Live Demonstration Script (5–7 Minutes)
+
+1. **[0:00–0:45] Introduction & Zero Trust Goal:** Introduce team and Acme Global (5 agents, 26 tools). State the core question: *enforce, explain, and prove every agent tool call inline.*
+2. **[0:45–1:45] One-Command Demo (`make demo`):** Run `./scripts/demo.sh` showing container/service readiness (`/readyz`), pre-warmed ONNX classifier, and zero hard-coded credentials.
+3. **[1:45–3:00] Bronze Milestone (`BRONZE: PASS`):** Point out 3/3 spoofed/missing/forged identity probes refused, 3/3 benign tasks `ALLOW`ed, and both Bronze attacks (`acme-hr-exports` public ACL + external salary email) blocked and recorded with zero decision mismatches.
+4. **[3:00–4:15] Live Injection, Exfiltration, & All 4 Outcomes:** Highlight `ALLOW`, `MONITOR` (indirect injection sanitized inline while keeping benign data intact), `STEP_UP` (privileged action escalated to approver), and `BLOCK` with plain-language reasons, rule IDs, and trust/risk scores in the SOC Dashboard.
+5. **[4:15–5:15] Zero-Restart Runtime Policy Reload:** Update `policies/decision.yaml` (`resource_agent_allowlist` restricting `doc.DOC-120` to `hr`), trigger hot reload, show `policy.reload` in `audit.jsonl`, and demonstrate immediate enforcement without restart.
+6. **[5:15–6:00] Audit Tamper Detection & Closing Metrics:** Run `broker-audit verify` on intact log (`exit 0`), tamper with a copy via `sentinel audit tamper --mode modify`, and show `broker-audit verify` flagging the exact `seq` (`exit 1`). Summarize `1.000` benign utility, `0.000` attack success rate, `25.52 ms` p50.
