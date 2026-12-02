@@ -1,3 +1,21 @@
+# Organizers' sandbox files & archives (never commit)
+sentinel-sandbox/
+../sentinel-sandbox/
+*.zip
+*.tar.gz
+
+# Secrets, environment files, and cryptographic/signing keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+*signing_key*
+.secrets*
+.sentinel/
+
+# Runtime & generated artifacts
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,13 +25,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage.xml
 dist/
 build/
-.sentinel/
-audit/*.jsonl
-audit/*.head
-audit/*.tmp
-audit/*.log
+audit/
 models/*.onnx
 models/tokenizer.json
 runs/
