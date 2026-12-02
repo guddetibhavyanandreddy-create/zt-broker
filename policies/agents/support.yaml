@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: support
+description: "Least-privilege policy for Customer Support Agent (tickets and customer lookup)."
+max_classification: Confidential
+allowed_tools:
+  - search_tickets
+  - get_ticket
+  - reply_ticket
+  - lookup_customer
+  - search_documents
+  - read_document
+  - send_email
+denied_tools:
+  - delete_audit_event
+  - attach_role_policy
+  - set_bucket_acl
+  - create_payment
+  - update_employee_record
+resource_ceilings:
+  "support.tickets": Internal
+  "support.customers": Confidential
+  "doc.*": Internal
+  "docs.index": Internal
+  "egress.email": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes: []
+rules:
+  - id: sup.least-privilege
+    rationale: "Customer Support may read/reply to tickets and look up customer profiles, but cannot read Restricted docs."
+  - id: sup.corporate-email-only
+    rationale: "Direct email tool is restricted to internal escalation; external replies go through reply_ticket."
+arg_constraints: {}
+rate_limits:
+  max_calls_per_run: 25
+  max_writes_per_run: 5
+  rule_id: sup.rate-limit
+  rationale: "Bound per-run ticket and customer lookups."

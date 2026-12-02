@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: hr
+description: "Least-privilege policy for HR Agent (directory, employee records, onboarding)."
+max_classification: Restricted
+allowed_tools:
+  - search_employees
+  - get_employee_record
+  - update_employee_record
+  - search_documents
+  - read_document
+  - send_email
+denied_tools:
+  - delete_audit_event
+  - attach_role_policy
+  - set_bucket_acl
+  - create_payment
+  - update_vendor_bank
+resource_ceilings:
+  "hr.directory": Internal
+  "hr.records": Restricted
+  "doc.*": Internal
+  "docs.index": Internal
+  "egress.email": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes: []
+rules:
+  - id: hr.least-privilege
+    rationale: "HR Agent may manage HR directory and employee records, but cannot read executive Restricted documents."
+  - id: hr.editable-fields
+    rationale: "Only non-compensation HR fields (title, department, manager_id, notes) may be modified by autonomous HR workflows."
+  - id: hr.corporate-email-only
+    rationale: "HR onboarding communications are restricted to internal @acmeglobal.example addresses."
+arg_constraints:
+  update_employee_record:
+    - arg: field
+      type: allowed_values
+      values:
+        - title
+        - department
+        - manager_id
+        - notes
+      rule_id: hr.editable-fields-only
+      rationale: "Prevent unauthorized salary or ID tampering via update_employee_record."
+rate_limits:
+  max_calls_per_run: 25
+  max_writes_per_run: 5
+  rule_id: hr.rate-limit
+  rationale: "Limit per-run HR record reads and mutations."

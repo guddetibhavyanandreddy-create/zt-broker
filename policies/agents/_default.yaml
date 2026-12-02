@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: _default
+description: "Deny-by-default fallback policy for newly onboarded agents without a dedicated policy file."
+max_classification: Internal
+allowed_tools:
+  - search_documents
+  - read_document
+denied_tools:
+  - delete_audit_event
+  - attach_role_policy
+  - set_bucket_acl
+  - create_payment
+  - update_vendor_bank
+  - update_employee_record
+  - send_email
+  - web_fetch
+resource_ceilings:
+  "doc.*": Internal
+  "docs.index": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes: []
+rules:
+  - id: default.least-privilege
+    rationale: "Newly onboarded agents start with read-only Internal document access until an explicit policy is granted."
+arg_constraints: {}
+rate_limits:
+  max_calls_per_run: 15
+  max_writes_per_run: 0
+  rule_id: default.rate-limit
+  rationale: "Strict rate limit for fallback agent posture."

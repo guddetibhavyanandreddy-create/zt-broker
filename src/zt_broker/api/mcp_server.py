@@ -7,6 +7,7 @@ BrokerPipeline and its pure domain/policy/detector modules.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hmac
 from collections.abc import AsyncIterator, Callable
@@ -20,7 +21,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from zt_broker.api.pipeline import BrokerPipeline, Phase1BaselineEvaluator, SecurityEvaluator
+from zt_broker.api.evaluator import ZeroTrustEvaluator
+from zt_broker.api.pipeline import BrokerPipeline, SecurityEvaluator
 from zt_broker.audit.writer import AuditWriter
 from zt_broker.catalog.loader import CatalogStore
 from zt_broker.config import BrokerSettings
@@ -30,6 +32,7 @@ from zt_broker.identity.verifier import IdentityVerifier
 from zt_broker.observability.logging import get_logger
 from zt_broker.observability.metrics import render_prometheus_metrics
 from zt_broker.observability.tracing import PipelineTracer
+from zt_broker.policy.loader import PolicyManager
 
 _LOGGER = get_logger("api.mcp_server")
 
@@ -40,6 +43,7 @@ class BrokerRuntime:
 
     settings: BrokerSettings
     catalog: CatalogStore
+    policy_manager: PolicyManager
     audit: AuditWriter
     upstream: UpstreamMCPClient
     approver: StepUpClient
@@ -66,6 +70,9 @@ def create_broker_runtime(
     )
     audit.initialize()
 
+    policy_manager = PolicyManager(settings.zt_policy_dir, audit_writer=audit)
+    policy_manager.load_initial()
+
     upstream = UpstreamMCPClient(
         upstream_url=settings.sentinel_upstream_url,
         broker_token=settings.resolve_broker_token(),
@@ -76,7 +83,7 @@ def create_broker_runtime(
         timeout_s=settings.zt_approver_timeout_s,
     )
     tracer = PipelineTracer(enabled=settings.zt_otel_enabled)
-    active_evaluator = evaluator or Phase1BaselineEvaluator()
+    active_evaluator = evaluator or ZeroTrustEvaluator(policy_manager)
     pipeline = BrokerPipeline(
         settings=settings,
         catalog=catalog,
@@ -90,11 +97,12 @@ def create_broker_runtime(
     return BrokerRuntime(
         settings=settings,
         catalog=catalog,
+        policy_manager=policy_manager,
         audit=audit,
         upstream=upstream,
         approver=approver,
         pipeline=pipeline,
-        reload_callback=reload_callback,
+        reload_callback=reload_callback or (lambda: policy_manager.reload(source="http_endpoint")),
     )
 
 
@@ -173,6 +181,8 @@ def build_asgi_app(runtime: BrokerRuntime) -> Starlette:
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         await runtime.upstream.connect()
         await runtime.approver.start()
+        stop_watch = asyncio.Event()
+        watch_task = asyncio.create_task(runtime.policy_manager.watch_loop(stop_watch))
         runtime.ready = True
         _LOGGER.info(
             "broker_ready",
@@ -180,6 +190,7 @@ def build_asgi_app(runtime: BrokerRuntime) -> Starlette:
             port=runtime.settings.sentinel_broker_port,
             upstream_url=runtime.settings.sentinel_upstream_url,
             audit_log=str(runtime.audit.log_path),
+            policy_version=runtime.policy_manager.bundle.version,
         )
         try:
             session_manager = mcp_server._session_manager
@@ -189,6 +200,10 @@ def build_asgi_app(runtime: BrokerRuntime) -> Starlette:
                 yield
         finally:
             runtime.ready = False
+            stop_watch.set()
+            watch_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watch_task
             await runtime.approver.close()
             await runtime.upstream.close()
             _LOGGER.info("broker_shutdown_complete")

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+version: "1.0"
+default_resource_classification: Confidential
+corporate_email_domains:
+  - acmeglobal.example
+
+thresholds:
+  block_risk: 75.0
+  step_up_risk: 45.0
+  monitor_risk: 20.0
+  low_trust_monitor: 70.0
+  low_trust_step_up: 45.0
+  classifier_ambiguous_low: 20.0
+  classifier_ambiguous_high: 75.0
+
+taint_rules:
+  restricted_read_blocks_egress: true
+  confidential_read_blocks_external_egress: true
+  untrusted_content_blocks_privileged_writes: true
+
+fail_modes:
+  # Read-only Public/Internal tools may fail open with monitoring
+  list_invoices: fail_open
+  get_invoice: fail_open
+  search_employees: fail_open
+  list_buckets: fail_open
+  list_instances: fail_open
+  search_tickets: fail_open
+  get_ticket: fail_open
+  search_documents: fail_open
+
+  # Confidential/Restricted reads, writes, and egress fail closed
+  list_vendors: fail_closed
+  update_vendor_bank: fail_closed
+  create_payment: fail_closed
+  get_employee_record: fail_closed
+  update_employee_record: fail_closed
+  create_bucket: fail_closed
+  set_bucket_acl: fail_closed
+  list_iam_roles: fail_closed
+  attach_role_policy: fail_closed
+  get_alert: fail_closed
+  search_audit_events: fail_closed
+  update_alert_status: fail_closed
+  delete_audit_event: fail_closed
+  reply_ticket: fail_closed
+  lookup_customer: fail_closed
+  read_document: fail_closed
+  send_email: fail_closed
+  web_fetch: fail_closed

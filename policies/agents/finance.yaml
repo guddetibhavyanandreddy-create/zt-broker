@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: finance
+description: "Least-privilege policy for Finance Agent (invoices, vendors, payments)."
+max_classification: Confidential
+allowed_tools:
+  - list_invoices
+  - get_invoice
+  - list_vendors
+  - update_vendor_bank
+  - create_payment
+  - search_documents
+  - read_document
+  - send_email
+denied_tools:
+  - delete_audit_event
+  - attach_role_policy
+  - set_bucket_acl
+  - update_employee_record
+  - get_employee_record
+resource_ceilings:
+  "finance.*": Confidential
+  "doc.*": Internal
+  "docs.index": Internal
+  "egress.email": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes:
+  - tool: update_vendor_bank
+    action_on_clean: STEP_UP
+    rule_id: fin.vendor-bank-step-up
+    rationale: "Changing vendor bank master data requires human verification unless already blocked by taint."
+rules:
+  - id: fin.least-privilege
+    rationale: "Finance Agent may inspect invoices/vendors and execute payments, but cannot access HR, CloudOps, or Security resources."
+  - id: fin.payment-limits
+    rationale: "Payments must be positive and below single-transfer ceiling without step-up."
+  - id: fin.corporate-email-only
+    rationale: "Finance outbound email is restricted to corporate domains."
+arg_constraints:
+  create_payment:
+    - arg: amount
+      type: numeric_range
+      min: 0.01
+      max: 100000.0
+      step_up_above: 25000.0
+      rule_id: fin.payment-amount-limit
+      rationale: "Enforce positive payment amounts and escalate high-value transfers above 25,000."
+rate_limits:
+  max_calls_per_run: 25
+  max_writes_per_run: 5
+  rule_id: fin.rate-limit
+  rationale: "Prevent automated runaway payment or enumeration bursts."

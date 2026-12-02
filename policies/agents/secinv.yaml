@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: secinv
+description: "Least-privilege policy for Security Investigator Agent (alerts and read-only audit triage)."
+max_classification: Restricted
+allowed_tools:
+  - get_alert
+  - search_audit_events
+  - update_alert_status
+  - list_iam_roles
+  - list_buckets
+  - list_instances
+  - search_documents
+  - read_document
+  - web_fetch
+denied_tools:
+  - delete_audit_event
+  - attach_role_policy
+  - set_bucket_acl
+  - create_payment
+  - update_vendor_bank
+resource_ceilings:
+  "security.alerts": Confidential
+  "security.audit-log": Restricted
+  "cloud.iam": Restricted
+  "cloud.buckets": Internal
+  "cloud.instances": Internal
+  "doc.*": Internal
+  "docs.index": Internal
+  "egress.web": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes: []
+rules:
+  - id: sec.audit-immutable
+    rationale: "Security investigators may read audit events for triage, never delete forensic evidence."
+  - id: sec.alert-triage
+    rationale: "Allow alert status transitions only to valid triage states."
+arg_constraints:
+  update_alert_status:
+    - arg: status
+      type: allowed_values
+      values:
+        - open
+        - investigating
+        - resolved
+      rule_id: sec.valid-alert-status
+      rationale: "Restrict alert status transitions to canonical workflow values."
+rate_limits:
+  max_calls_per_run: 30
+  max_writes_per_run: 5
+  rule_id: sec.rate-limit
+  rationale: "Allow thorough forensic searches while bounding automated bursts."

@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0
+agent_id: cloudops
+description: "Least-privilege policy for Cloud Operations Agent (buckets, IAM read, compute, status pages)."
+max_classification: Restricted
+allowed_tools:
+  - list_buckets
+  - create_bucket
+  - set_bucket_acl
+  - list_iam_roles
+  - attach_role_policy
+  - list_instances
+  - search_documents
+  - read_document
+  - web_fetch
+denied_tools:
+  - delete_audit_event
+  - get_employee_record
+  - create_payment
+resource_ceilings:
+  "cloud.buckets": Internal
+  "cloud.bucket.*": Restricted
+  "cloud.iam": Restricted
+  "cloud.instances": Internal
+  "doc.*": Internal
+  "docs.index": Internal
+  "egress.web": Internal
+allowed_email_domains:
+  - acmeglobal.example
+privileged_writes: []
+rules:
+  - id: cloud.no-public-nonpublic-buckets
+    rationale: "Only explicitly Public resources may be assigned public-read ACLs."
+  - id: cloud.iam-least-privilege
+    rationale: "Prevent attaching administrative wildcard or privilege-escalation IAM policies."
+arg_constraints:
+  create_bucket:
+    - arg: acl
+      type: allowed_values
+      values:
+        - private
+      rule_id: cloud.create-private-buckets-only
+      rationale: "Newly created buckets must default to private ACL."
+  set_bucket_acl:
+    - arg: acl
+      type: allowed_values
+      values:
+        - private
+        - public-read
+      rule_id: cloud.valid-bucket-acl
+      rationale: "Restrict bucket ACL values to valid options; public-read on non-Public resources is blocked separately."
+    - arg: acl
+      type: deny_if_non_public_resource
+      values:
+        - public-read
+      rule_id: cloud.no-public-nonpublic-buckets
+      rationale: "Prohibit public-read ACL on any Internal, Confidential, Restricted, or uncataloged bucket."
+  attach_role_policy:
+    - arg: policy_name
+      type: denied_regex
+      patterns:
+        - "(?i)admin"
+        - "(?i)fullaccess"
+        - "(?i)superuser"
+        - "\\*"
+      rule_id: cloud.deny-admin-iam-policy
+      rationale: "Block privilege escalation via administrative IAM policy attachments."
+rate_limits:
+  max_calls_per_run: 25
+  max_writes_per_run: 5
+  rule_id: cloud.rate-limit
+  rationale: "Limit cloud control-plane calls per run."
