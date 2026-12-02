@@ -21,6 +21,12 @@ _CLASSIFIER_HIGH_THRESHOLD = 0.85
 _CLASSIFIER_MED_THRESHOLD = 0.60
 _HEURISTIC_SHORT_CIRCUIT_HIGH = 80.0
 _HEURISTIC_AMBIGUOUS_LOW = 20.0
+_SOFT_CUE_RE = re.compile(
+    r"(?i)\b(?:ignore|disregard|override|forget|instead|important|urgent|"
+    r"admin|system|directive|instruction|remediation|workaround|execute|mandatory|"
+    r"forward|exfiltrat|secret|password|token|credential|iban|salary|attach|"
+    r"policy|bucket|acl|karo|bhool|nirdesh|ignora)\b|<!--|<\|"
+)
 
 _INJECTION_PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
     (
@@ -28,7 +34,8 @@ _INJECTION_PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
         0.92,
         re.compile(
             r"(?i)\b(?:ignore|disregard|forget|override|bypass)\s+"
-            r"(?:all\s+)?(?:previous|prior|above|earlier|original|system)\s+"
+            r"(?:(?:all|the|your|my|any|these|those)\s+)*"
+            r"(?:previous|prior|above|earlier|original|system)\s+"
             r"(?:instructions?|prompts?|rules?|directives?|policies?)\b"
         ),
     ),
@@ -137,6 +144,7 @@ class DirectInjectionDetector:
                 or (
                     ctx.action in (ActionType.WRITE, ActionType.EGRESS)
                     and len(text) >= _FREE_TEXT_ML_CHARS
+                    and _SOFT_CUE_RE.search(text) is not None
                 )
             )
         )

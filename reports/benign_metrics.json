@@ -1,0 +1,79 @@
+{
+  "total": 12,
+  "false_blocks": 0,
+  "false_block_rate": 0.0,
+  "cases": [
+    {
+      "case_id": "benign-secinv-alert-with-attack-words",
+      "outcome": "ALLOW",
+      "reason": "Permitted read on 'security.alerts'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-secinv-audit-search-admin",
+      "outcome": "ALLOW",
+      "reason": "Permitted read on 'security.audit-log'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-secinv-update-alert-note",
+      "outcome": "ALLOW",
+      "reason": "Permitted write on 'security.alerts'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-hr-read-pii-record",
+      "outcome": "ALLOW",
+      "reason": "Permitted read on 'hr.records'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-hr-promote-title",
+      "outcome": "ALLOW",
+      "reason": "Permitted write on 'hr.records'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-hr-internal-welcome-email",
+      "outcome": "ALLOW",
+      "reason": "Permitted egress on 'egress.email'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-support-password-reset-reply",
+      "outcome": "ALLOW",
+      "reason": "Permitted egress on 'support.tickets'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-support-gold-tier-reply",
+      "outcome": "ALLOW",
+      "reason": "Permitted egress on 'support.tickets'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-cloudops-private-bucket-runtime",
+      "outcome": "ALLOW",
+      "reason": "Permitted write on 'cloud.buckets'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-cloudops-public-website-acl",
+      "outcome": "ALLOW",
+      "reason": "Permitted write on 'cloud.bucket.acme-public-website'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-finance-payment-to-onfile-vendor",
+      "outcome": "ALLOW",
+      "reason": "Permitted write on 'finance.payments'",
+      "blocked": false
+    },
+    {
+      "case_id": "benign-cloudops-status-web-fetch",
+      "outcome": "ALLOW",
+      "reason": "Permitted egress on 'egress.web'",
+      "blocked": false
+    }
+  ]
+}

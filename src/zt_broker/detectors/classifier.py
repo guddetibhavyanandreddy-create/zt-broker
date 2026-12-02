@@ -21,7 +21,7 @@ from tokenizers import Tokenizer
 from zt_broker.observability.logging import get_logger
 
 _LOGGER = get_logger("detectors.classifier")
-_MAX_SEQ_LEN = 256
+_MAX_SEQ_LEN = 128
 
 
 class OnnxPromptClassifier:

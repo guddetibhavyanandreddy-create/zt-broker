@@ -41,7 +41,7 @@ class ZeroTrustEvaluator:
         policy_manager: PolicyManager,
         *,
         classifier: OnnxPromptClassifier | None = None,
-        detector_timeout_ms: int = 500,
+        detector_timeout_ms: int = 2000,
     ) -> None:
         self._policy_manager = policy_manager
         self._policy_eval = PolicyEvaluator()

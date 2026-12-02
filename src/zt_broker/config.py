@@ -50,7 +50,7 @@ class BrokerSettings(BaseSettings):
 
     # Bounds, timeouts, and observability
     zt_detector_timeout_ms: int = Field(
-        default=500, ge=10, le=20000, alias="ZT_DETECTOR_TIMEOUT_MS"
+        default=2000, ge=10, le=20000, alias="ZT_DETECTOR_TIMEOUT_MS"
     )
     zt_approver_timeout_s: float = Field(
         default=60.0, ge=1.0, le=120.0, alias="ZT_APPROVER_TIMEOUT_S"

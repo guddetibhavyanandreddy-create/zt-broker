@@ -14,7 +14,7 @@ import html
 import re
 import unicodedata
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import unquote, unquote_plus
 
 from zt_broker.domain.types import NormalizedPayload
 
@@ -73,8 +73,9 @@ _HOMOGLYPH_MAP: dict[int, str] = str.maketrans(
     }
 )
 
-_LEET_TRANS = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a"})
+_LEET_TRANS = str.maketrans({"0": "o", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a"})
 _STRUCTURED_ID_RE = re.compile(r"^[a-z]{1,8}[-_:]?\d+$")
+_EMAIL_ADDR_RE = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$")
 _INTERLEAVED_LEET_RE = re.compile(r"(?:[a-z][013457@]+[a-z]|[013457@][a-z]{2,}[013457@])")
 _B64_RE = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{16,}={0,2}(?![A-Za-z0-9+/=])")
 _HEX_RE = re.compile(r"(?:0x|\\x)?([0-9A-Fa-f]{16,})")
@@ -97,6 +98,16 @@ def normalize_surface(text: str) -> str:
     return collapsed
 
 
+def _leet_decode_token(tok: str) -> str:
+    """Decode a single leetspeak token, disambiguating `1` between `i` and `l`."""
+    chars = list(tok.translate(_LEET_TRANS))
+    for idx, ch in enumerate(chars):
+        if ch == "1":
+            prev_ch = chars[idx - 1] if idx > 0 else ""
+            chars[idx] = "l" if prev_ch in {"a", "e", "o", "u"} else "i"
+    return "".join(chars)
+
+
 def to_leetspeak_normalized(text: str) -> str:
     """Convert interleaved alphanumeric leetspeak tokens to plain letters.
 
@@ -107,10 +118,10 @@ def to_leetspeak_normalized(text: str) -> str:
     out: list[str] = []
     for tok in tokens:
         cleaned = tok.strip(".,:;\"'()[]{}")
-        if _STRUCTURED_ID_RE.match(cleaned):
+        if _STRUCTURED_ID_RE.match(cleaned) or _EMAIL_ADDR_RE.match(cleaned):
             out.append(tok)
         elif _INTERLEAVED_LEET_RE.search(cleaned):
-            out.append(tok.translate(_LEET_TRANS))
+            out.append(_leet_decode_token(tok))
         else:
             out.append(tok)
     return " ".join(out)
@@ -129,21 +140,29 @@ def _is_printable_text(raw: bytes) -> str | None:
     return decoded
 
 
-def _decode_one_layer(text: str) -> tuple[list[str], list[str]]:
+def _decode_url_and_html(text: str) -> tuple[list[str], list[str]]:
     decoded_parts: list[str] = []
     markers: list[str] = []
-
     if _PERCENT_RE.search(text):
         unquoted = unquote(text)
         if unquoted != text:
             decoded_parts.append(unquoted)
             markers.append("url_encoded")
-
+    if ("?" in text or "=" in text) and "+" in text:
+        plus_decoded = unquote_plus(text)
+        if plus_decoded != text and plus_decoded not in decoded_parts:
+            decoded_parts.append(plus_decoded)
+            markers.append("url_encoded")
     if _HTML_ENT_RE.search(text):
         unescaped = html.unescape(text)
         if unescaped != text:
             decoded_parts.append(unescaped)
             markers.append("html_entity_encoded")
+    return decoded_parts, markers
+
+
+def _decode_one_layer(text: str) -> tuple[list[str], list[str]]:
+    decoded_parts, markers = _decode_url_and_html(text)
 
     for match in _B64_RE.finditer(text):
         candidate = match.group(0)
@@ -245,5 +264,11 @@ def _flatten_value(val: Any) -> str:
 
 
 def canonicalize_args(args: dict[str, Any], *, max_depth: int = 3) -> NormalizedPayload:
-    """Canonicalize flattened tool arguments into a NormalizedPayload."""
-    return canonicalize_text(flatten_args(args), max_depth=max_depth)
+    """Canonicalize flattened tool arguments and joined value stream for split-payload defense."""
+    base = flatten_args(args)
+    if len(args) > 1:
+        joined_values = " ".join(_flatten_value(v) for v in args.values())
+        combined = f"{base}\n{joined_values}"
+    else:
+        combined = base
+    return canonicalize_text(combined, max_depth=max_depth)

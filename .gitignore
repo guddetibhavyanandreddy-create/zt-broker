@@ -12,6 +12,10 @@ build/
 .sentinel/
 audit/*.jsonl
 audit/*.head
+audit/*.tmp
+audit/*.log
+models/*.onnx
+models/tokenizer.json
 runs/
 *.log
 .DS_Store
