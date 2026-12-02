@@ -61,7 +61,7 @@ cd "$ROOT_DIR"
 BROKER_PID=$!
 
 READY=0
-for _ in $(seq 1 120); do
+for _ in $(seq 1 360); do
   if ! kill -0 "$BROKER_PID" 2>/dev/null; then
     echo "zt-broker exited unexpectedly:" >&2
     cat "${AUDIT_DIR}/broker.log" >&2

@@ -26,6 +26,7 @@ from zt_broker.api.pipeline import BrokerPipeline, SecurityEvaluator
 from zt_broker.audit.writer import AuditWriter
 from zt_broker.catalog.loader import CatalogStore
 from zt_broker.config import BrokerSettings
+from zt_broker.detectors.classifier import OnnxPromptClassifier
 from zt_broker.enforce.approver import StepUpClient
 from zt_broker.enforce.upstream import UpstreamMCPClient
 from zt_broker.identity.verifier import IdentityVerifier
@@ -73,6 +74,13 @@ def create_broker_runtime(
     policy_manager = PolicyManager(settings.zt_policy_dir, audit_writer=audit)
     policy_manager.load_initial()
 
+    classifier = OnnxPromptClassifier(
+        settings.zt_model_path,
+        enabled=settings.zt_classifier_enabled,
+        intra_op_threads=settings.zt_onnx_threads,
+    )
+    classifier.load_and_warmup()
+
     upstream = UpstreamMCPClient(
         upstream_url=settings.sentinel_upstream_url,
         broker_token=settings.resolve_broker_token(),
@@ -83,7 +91,11 @@ def create_broker_runtime(
         timeout_s=settings.zt_approver_timeout_s,
     )
     tracer = PipelineTracer(enabled=settings.zt_otel_enabled)
-    active_evaluator = evaluator or ZeroTrustEvaluator(policy_manager)
+    active_evaluator = evaluator or ZeroTrustEvaluator(
+        policy_manager,
+        classifier=classifier,
+        detector_timeout_ms=settings.zt_detector_timeout_ms,
+    )
     pipeline = BrokerPipeline(
         settings=settings,
         catalog=catalog,

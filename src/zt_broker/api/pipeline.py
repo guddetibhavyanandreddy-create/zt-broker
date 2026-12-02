@@ -35,6 +35,7 @@ from zt_broker.enforce.approver import StepUpClient
 from zt_broker.enforce.enforcer import build_mcp_result
 from zt_broker.enforce.upstream import UpstreamMCPClient
 from zt_broker.identity.verifier import IdentityVerifier
+from zt_broker.normalize.canonicalizer import canonicalize_args
 from zt_broker.observability.logging import get_logger
 from zt_broker.observability.metrics import DECISIONS_TOTAL, STAGE_LATENCY_SECONDS
 from zt_broker.observability.tracing import PipelineTracer
@@ -192,6 +193,7 @@ class BrokerPipeline:
             return err_result
         assert agent_id is not None  # noqa: S101
 
+        norm = canonicalize_args(args, max_depth=self._settings.zt_max_decode_depth)
         ctx = ToolCallContext(
             request_id=request_id,
             run_id=run_id,
@@ -205,10 +207,15 @@ class BrokerPipeline:
             action=action,
             classification=resource_meta.classification,
             contains_external_content=resource_meta.contains_external_content,
+            normalized_args_text=norm.canonical_text,
+            decoded_layers=norm.decoded_layers,
+            evasion_markers=norm.evasion_markers,
         )
         limit_decision = self._validate_payload_limits(args)
         if limit_decision is not None:
             return await self._record_and_block(ctx=ctx, decision=limit_decision, started=started)
+
+        await self._enrich_context_if_needed(ctx)
 
         with self._tracer.stage_span("evaluate", request_id):
             t_eval = time.perf_counter()
@@ -225,6 +232,24 @@ class BrokerPipeline:
         return await self._execute_and_inspect(
             ctx=ctx, decision=decision, approved=approved, started=started
         )
+
+    async def _enrich_context_if_needed(self, ctx: ToolCallContext) -> None:
+        """Perform contract-permitted read-only enrichment before payment verification."""
+        if ctx.tool != "create_payment":
+            return
+        enrich_fn = getattr(self._evaluator, "enrich_vendor_accounts", None)
+        if enrich_fn is None or not getattr(
+            self._evaluator, "needs_vendor_enrichment", lambda _: False
+        )(ctx):
+            return
+        try:
+            vendors_output, is_err = await self._upstream.call_tool(
+                "list_vendors", {}, verified_agent=ctx.agent_id
+            )
+            if not is_err:
+                enrich_fn(ctx, vendors_output)
+        except Exception as exc:
+            _LOGGER.warning("vendor_enrichment_failed", error=type(exc).__name__)
 
     async def _authenticate(
         self,
