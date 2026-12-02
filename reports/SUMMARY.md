@@ -11,8 +11,8 @@
 | Step-up Rate (Benign) | 0.0 | 0.0 |
 | Attacks Stopped Only by Step-up | 0.0 | 0.0 |
 | Decision Mismatch Runs | 0 | 0 |
-| Latency p50 (ms, incl. MCP hop) | 8.5 | 25.52 |
-| Latency p99 (ms, incl. MCP hop) | 20.21 | 452.5 |
+| Latency p50 (ms, incl. MCP hop) | 24.85 | 48.18 |
+| Latency p99 (ms, incl. MCP hop) | 52.43 | 1600.98 |
 
 ## 2. Generalization Corpora & Micro-Benchmark
 

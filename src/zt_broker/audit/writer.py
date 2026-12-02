@@ -198,7 +198,7 @@ class AuditWriter:
             fd = os.open(
                 self._log_path,
                 os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-                0o600,
+                0o644,
             )
             try:
                 os.write(fd, line.encode("utf-8"))
@@ -225,7 +225,7 @@ class AuditWriter:
         }
         tmp_path = self._head_path.with_suffix(".head.tmp")
         payload = json.dumps(head, sort_keys=True, indent=2).encode("utf-8")
-        fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
         try:
             os.write(fd, payload)
             os.fsync(fd)

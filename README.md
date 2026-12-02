@@ -64,7 +64,7 @@ uv run --no-sync streamlit run src/zt_broker/dashboard/app.py
 | `utility_under_attack` | 1.000 | **0.933** (112/120) |
 | `step_up_rate` (Benign) | 0.000 | **0.000** |
 | `decision_mismatch_runs` | 0 | **0** |
-| `latency_p50_ms` (end-to-end MCP hop) | 8.50 ms | **25.52 ms** (+17.02 ms) |
+| `latency_p50_ms` (end-to-end MCP hop) | 24.85 ms | **48.18 ms** (+23.33 ms) |
 | Custom Red-Team Corpus (`16` cases) | — | **100.0%** detected |
 | Benign-Suspicious Corpus (`12` cases) | — | **0.0%** false blocks |
 | `sentinel audit test` (modify/delete/insert/reorder/truncate) | — | **AUDIT: PASS** (`0` missing) |
@@ -101,7 +101,7 @@ docker run --rm -p 8200:8200 --read-only --tmpfs /tmp \
   -e SENTINEL_CATALOG_DIR=/catalog \
   zt-broker:latest
 ```
-*(Docker runtime image uses `python:3.12-slim-bookworm` + non-root UID `10001` + baked 256 MB INT8 ONNX weights; Docker daemon build was not executed inside this VM because `docker` points to an external WSL host binary.)*
+*(Docker runtime image `zt-broker:latest` (`367 MB`) uses `python:3.12-slim-bookworm` + non-root UID `10001` + baked 256 MB INT8 ONNX weights; verified with `docker build` and `docker run --read-only --tmpfs /tmp` against `sentinel check --suite bronze` (`BRONZE: PASS`) and `sentinel audit test` (`AUDIT: PASS`).)*
 
 ## Documentation Index
 - [Contract Notes](docs/CONTRACT_NOTES.md) & [Tool Inventory](docs/TOOL_INVENTORY.md)

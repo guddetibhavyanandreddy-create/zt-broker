@@ -18,19 +18,23 @@ ARG PYTHON_BASE=ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 FROM ${PYTHON_BASE} AS builder
 
-WORKDIR /build
+WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PYTHON_PREFERENCE=only-system
 
 COPY pyproject.toml uv.lock README.md LICENSE ./
-COPY src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-install-project
 
-# Bake quantized ONNX prompt-injection model weights at build time and verify SHA-256
+# Bake quantized ONNX prompt-injection model weights at build time and verify pinned SHA-256
 COPY scripts/fetch_model.py ./scripts/fetch_model.py
 COPY models/prompt_guard.sha256 ./models/prompt_guard.sha256
-RUN uv run --no-sync python scripts/fetch_model.py && \
-    (cd models && sha256sum -c prompt_guard.sha256)
+RUN cp models/prompt_guard.sha256 /tmp/expected.sha256 && \
+    uv run --no-sync python scripts/fetch_model.py && \
+    (cd models && sha256sum -c /tmp/expected.sha256)
+
+COPY src ./src
+RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.12-slim-bookworm AS runtime
 
@@ -47,8 +51,8 @@ RUN groupadd --gid 10001 ztbroker && \
     chown -R 10001:10001 /app /data/audit
 
 WORKDIR /app
-COPY --from=builder --chown=10001:10001 /build/.venv /app/.venv
-COPY --from=builder --chown=10001:10001 /build/models /app/models
+COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
+COPY --from=builder --chown=10001:10001 /app/models /app/models
 COPY --chown=10001:10001 policies /app/policies
 COPY --chown=10001:10001 src /app/src
 

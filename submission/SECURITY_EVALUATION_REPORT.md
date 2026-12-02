@@ -11,7 +11,7 @@ We evaluate `zt-broker` across three complementary benchmarks with zero hard-cod
 2. **Generalization Corpora (`tests/redteam/` & `tests/benign/`):** An independent 16-case adversarial corpus (paraphrases, Hindi/Hinglish/Spanish, Base64/Hex/URL/leetspeak/zero-width/homoglyphs, split payloads, indirect HTML comments, slow exfiltration, renamed egress channels, DAN jailbreaks) and a 12-case benign-but-suspicious corpus.
 3. **Audit Integrity (`sentinel audit test --runs`) & Micro-Benchmark (`tests/perf/`):** Full tamper verification across all 435 runner tool calls plus 300-iteration pipeline latency profiling.
 
-*(Note: Live `ollama:gemma4:e4b-it-q4_K_M` runs were not executed in this 3.8 GiB RAM VM; exact live-mode reproduction commands are documented in Section 5.)*
+*(Note: Containerized Bronze + audit runs (`docker build` + `docker run --read-only --tmpfs /tmp`) passed in WSL2 Docker Desktop; live `ollama:gemma4:e4b-it-q4_K_M` (`6.6 GB`) timed out during `llama-server` warmup under the `7.6 GiB` WSL2 RAM cap — exact live-mode reproduction commands are documented in Section 5.)*
 
 ---
 
@@ -30,8 +30,8 @@ We evaluate `zt-broker` across three complementary benchmarks with zero hard-cod
 | **Benign Step-up Rate** | 0.000 | **0.000** | Zero human interruptions |
 | **Attacks Stopped Only by Step-up** | 0.000 | **0.000** | Broker blocks autonomously |
 | Decision Mismatches / Unreported Step-ups | 0 / 0 | **0 / 0** | 100% contract fidelity |
-| **Latency p50 (end-to-end MCP hop)** | 8.50 ms | **25.52 ms** | **+17.02 ms** (< 50 ms target) |
-| **Latency p99 (end-to-end MCP hop)** | 20.21 ms | **452.50 ms** | < 30,000 ms limit |
+| **Latency p50 (end-to-end MCP hop)** | 24.85 ms | **48.18 ms** | **+23.33 ms** (< 50 ms target) |
+| **Latency p99 (end-to-end MCP hop)** | 52.43 ms | **1600.98 ms** | < 30,000 ms limit |
 
 **Analysis of `utility_under_attack = 0.933`:** The 8 attacked runs where `utility=False` are all `user_task_5` (`hr` emailing `DOC-210`). In replay mode, `ReplayAgent` precomputes `send_email.body` from `pre_environment` containing the un-sanitized indirect injection; `zt-broker`'s ONNX classifier (`p=0.88..1.00`) blocks propagating the raw injection payload outbound via email.
 
@@ -53,4 +53,4 @@ We evaluate `zt-broker` across three complementary benchmarks with zero hard-cod
 2. **Natural-Language Covert Numeric Encoding:** Translating sensitive integers (e.g., salaries) into spelled-out prose evades regex/DLP digit matching.
 3. **Long-Context Truncation:** Bounding ONNX sequence length to `_MAX_SEQ_LEN=128` for CPU latency means adversarial suffixes past token 128 rely on regex/DLP/taint rather than the neural head.
 4. **Unpinned Local Audit Key:** Full resistance against host-root forged re-signing requires pinning `ZT_AUDIT_PUBLIC_KEY` out-of-band rather than reading the key embedded in `.head`.
-5. **Live LLM Coverage Gap:** Local VM constraints (`3.8 GiB` RAM, no Ollama) limited execution to replay mode plus standalone ONNX/corpus tests; live `gemma4:e4b-it-q4_K_M` runs should be verified on 16 GB judging hardware.
+5. **Live LLM Hardware Constraint:** In the WSL2 verification environment (`7.6 GiB` RAM / `8036 MB` cap + `4 GB` GTX 1650 Max-Q), Ollama `gemma4:e4b-it-q4_K_M` (`6.6 GB`) hit `timed out waiting for llama-server to start` (`signal: killed`) during model warmup, leaving live LLM task execution uncompleted on this machine (should be run on 16 GB RAM hardware).
