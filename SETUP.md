@@ -31,7 +31,7 @@ This guide walks through setting up, building, and verifying **`zt-broker`** on 
 ### 2. Clone & Install `zt-broker`
 ```bash
 mkdir -p workspace && cd workspace
-git clone <YOUR_PRIVATE_REPO_URL> zt-broker
+git clone https://github.com/guddetibhavyanandreddy-create/zt-broker.git zt-broker
 cd zt-broker
 
 # Install pinned dependencies (including dev/test tools)
