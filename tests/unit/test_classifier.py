@@ -38,3 +38,9 @@ def test_classifier_loads_real_baked_model_if_present() -> None:
     )
     assert p_benign is not None and p_benign < 0.3
     assert p_inject is not None and p_inject > 0.8
+
+    # Verify repeated queries hit the LRU cache
+    hits_before = clf.cache_hits
+    p_cached = clf.predict_injection_prob("List all unpaid invoices for Q4.")
+    assert p_cached == p_benign
+    assert clf.cache_hits == hits_before + 1

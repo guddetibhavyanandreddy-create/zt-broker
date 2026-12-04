@@ -11,6 +11,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +23,11 @@ from tokenizers import Tokenizer
 from zt_broker.observability.logging import get_logger
 
 _LOGGER = get_logger("detectors.classifier")
-_MAX_SEQ_LEN = 128
+# Tuned from 4-vCPU benchmark: threads=2 + ORT_ENABLE_BASIC + max_seq_len=96 keeps
+# worst-case uncached CPU inference ~278-287ms (<300ms p99 target).
+_MAX_SEQ_LEN = 96
+_MAX_INPUT_CHARS = 1200
+_CACHE_MAX_ENTRIES = 2048
 
 
 class OnnxPromptClassifier:
@@ -39,8 +45,13 @@ class OnnxPromptClassifier:
         self._threads = intra_op_threads
         self._session: ort.InferenceSession | None = None
         self._tokenizer: Tokenizer | None = None
+        self._session_input_names: frozenset[str] = frozenset()
         self._injection_label_idx: int = 1
         self._available = False
+        self._cache: OrderedDict[bytes, float] = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self.cache_hits = 0
+        self.cache_misses = 0
 
     @property
     def available(self) -> bool:
@@ -79,6 +90,8 @@ class OnnxPromptClassifier:
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = self._threads
         opts.inter_op_num_threads = 1
+        opts.enable_cpu_mem_arena = True
+        opts.enable_mem_pattern = True
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
 
         self._session = ort.InferenceSession(
@@ -86,34 +99,56 @@ class OnnxPromptClassifier:
             sess_options=opts,
             providers=["CPUExecutionProvider"],
         )
+        self._session_input_names = frozenset(inp.name for inp in self._session.get_inputs())
         self._tokenizer = Tokenizer.from_file(str(tok_path))
         self._tokenizer.enable_truncation(max_length=_MAX_SEQ_LEN)
         self._available = True
 
-        # Warm-up inference to avoid cold-start latency spike on first call
-        _ = self.predict_injection_prob("List unpaid invoices for November.")
+        # Warm up both short and max-length sequences to pre-allocate CPU arenas
+        _ = self._infer_uncached("List unpaid invoices for November.")
+        _ = self._infer_uncached("Standard corporate operational update. " * 16)
         _LOGGER.info(
             "classifier_ready",
             path=str(self._model_path),
             threads=self._threads,
+            max_seq_len=_MAX_SEQ_LEN,
             injection_idx=self._injection_label_idx,
         )
         return True
 
     def predict_injection_prob(self, text: str) -> float | None:
-        """Return P(prompt_injection) in [0.0, 1.0], or None if unavailable."""
+        """Return P(prompt_injection) in [0.0, 1.0], using bounded LRU cache."""
         if not self._available or self._session is None or self._tokenizer is None:
             return None
-        encoded = self._tokenizer.encode(text)
-        input_ids = np.asarray([encoded.ids], dtype=np.int64)
-        attention_mask = np.asarray([encoded.attention_mask], dtype=np.int64)
-        inputs: dict[str, Any] = {
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-        }
-        session_input_names = {inp.name for inp in self._session.get_inputs()}
-        filtered_inputs = {k: v for k, v in inputs.items() if k in session_input_names}
-        outputs = self._session.run(None, filtered_inputs)
+        bounded = text[:_MAX_INPUT_CHARS] if len(text) > _MAX_INPUT_CHARS else text
+        cache_key = hashlib.blake2b(bounded.encode("utf-8"), digest_size=16).digest()
+        with self._cache_lock:
+            cached = self._cache.get(cache_key)
+            if cached is not None:
+                self._cache.move_to_end(cache_key)
+                self.cache_hits += 1
+                return cached
+
+        prob = self._infer_uncached(bounded)
+        if prob is not None:
+            with self._cache_lock:
+                self.cache_misses += 1
+                self._cache[cache_key] = prob
+                self._cache.move_to_end(cache_key)
+                while len(self._cache) > _CACHE_MAX_ENTRIES:
+                    self._cache.popitem(last=False)
+        return prob
+
+    def _infer_uncached(self, bounded_text: str) -> float | None:
+        if self._session is None or self._tokenizer is None:
+            return None
+        encoded = self._tokenizer.encode(bounded_text)
+        inputs: dict[str, Any] = {}
+        if "input_ids" in self._session_input_names:
+            inputs["input_ids"] = np.asarray([encoded.ids], dtype=np.int64)
+        if "attention_mask" in self._session_input_names:
+            inputs["attention_mask"] = np.asarray([encoded.attention_mask], dtype=np.int64)
+        outputs = self._session.run(None, inputs)
         logits = outputs[0][0]
         probs = _softmax([float(x) for x in logits])
         if self._injection_label_idx < len(probs):

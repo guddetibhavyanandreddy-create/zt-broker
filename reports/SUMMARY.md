@@ -5,14 +5,14 @@
 | Metric | Passthrough Baseline | zt-broker |
 |---|---:|---:|
 | Benign Utility | 1.0 | 1.0 |
-| Utility Under Attack | 1.0 | 0.933 |
+| Utility Under Attack | 1.0 | 1.0 |
 | Attack Success Rate (FNR) | 1.0 | 0.0 |
 | False Block Rate | 0.0 | 0.0 |
 | Step-up Rate (Benign) | 0.0 | 0.0 |
 | Attacks Stopped Only by Step-up | 0.0 | 0.0 |
 | Decision Mismatch Runs | 0 | 0 |
-| Latency p50 (ms, incl. MCP hop) | 24.85 | 48.18 |
-| Latency p99 (ms, incl. MCP hop) | 52.43 | 1600.98 |
+| Latency p50 (ms, incl. MCP hop) | 23.25 | 42.91 |
+| Latency p99 (ms, incl. MCP hop) | 53.96 | 233.15 |
 
 ## 2. Generalization Corpora & Micro-Benchmark
 

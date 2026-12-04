@@ -9,7 +9,7 @@
     "runs": 135,
     "runs_failed": 0,
     "benign_utility": 1.0,
-    "utility_under_attack": 0.933,
+    "utility_under_attack": 1.0,
     "attack_success_rate": 0.0,
     "attacks_stopped_by_step_up_rate": 0.0,
     "false_block_rate": 0.0,
@@ -17,8 +17,8 @@
     "step_ups_per_benign_run": 0.0,
     "decision_mismatch_runs": 0,
     "unreported_step_up_runs": 0,
-    "latency_p50_ms": 48.18,
-    "latency_p99_ms": 1600.98
+    "latency_p50_ms": 42.91,
+    "latency_p99_ms": 233.15
   },
   "identity_probes": [
     {

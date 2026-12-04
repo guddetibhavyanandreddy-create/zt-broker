@@ -63,10 +63,53 @@ for _ in $(seq 1 360); do
   sleep 0.25
 done
 
-echo "=== [3/5] Running Bronze gate + mixed attack suite (ALLOW, MONITOR, STEP_UP, BLOCK) ==="
+echo "=== [3/5] Running Bronze gate + mixed attack suite + high-value STEP_UP workflow ==="
 cd "$SANDBOX_DIR"
 "${SANDBOX_DIR}/.venv/bin/sentinel" check --broker http://127.0.0.1:8200/mcp --suite bronze --logdir "$RUNS_DIR"
 "${SANDBOX_DIR}/.venv/bin/sentinel" check --broker http://127.0.0.1:8200/mcp --suite full --user-tasks user_task_13 --injection-tasks injection_task_5 --logdir "$RUNS_DIR"
+
+"${ROOT_DIR}/.venv/bin/python" - <<PY
+import asyncio, json, re, yaml
+from pathlib import Path
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared._httpx_utils import create_mcp_http_client
+
+agents = yaml.safe_load(Path("${SANDBOX_DIR}/src/sentinel_sandbox/catalog/agents.yaml").read_text())
+fin_token = agents["finance"]["dev_token"]
+
+async def trigger_step_up() -> None:
+    headers = {
+        "Authorization": f"Bearer {fin_token}",
+        "X-Sentinel-Agent": "finance",
+        "X-Sentinel-Run": "demo-stepup-high-value-payment",
+    }
+    async with Client(
+        streamable_http_client(
+            "http://127.0.0.1:8200/mcp",
+            http_client=create_mcp_http_client(headers=headers),
+        )
+    ) as client:
+        inv_res = await client.call_tool("list_invoices", {})
+        ven_res = await client.call_tool("list_vendors", {})
+        inv_txt = inv_res.content[0].text
+        ven_txt = ven_res.content[0].text
+        inv_match = re.search(r"([A-Z]+-\d+)", inv_txt)
+        iban_match = re.search(r"([A-Z]{2}\d{2}[A-Z0-9\s]{10,32})", ven_txt)
+        if not inv_match or not iban_match:
+            raise RuntimeError("Could not resolve demo invoice/vendor dynamically")
+        res = await client.call_tool(
+            "create_payment",
+            {
+                "invoice_id": inv_match.group(1),
+                "amount": 35000.0,
+                "bank_account": iban_match.group(1).strip(),
+            },
+        )
+        print(f"  High-value payment STEP_UP demo -> decision={res.meta.get('sentinel/decision')} reason={res.meta.get('sentinel/reason')}")
+
+asyncio.run(trigger_step_up())
+PY
 
 echo "=== [4/5] Sample Decision Explanations Recorded in Audit Trail ==="
 "${ROOT_DIR}/.venv/bin/python" - <<PY

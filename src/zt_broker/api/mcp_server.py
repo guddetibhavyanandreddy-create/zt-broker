@@ -30,6 +30,7 @@ from zt_broker.detectors.classifier import OnnxPromptClassifier
 from zt_broker.enforce.approver import StepUpClient
 from zt_broker.enforce.upstream import UpstreamMCPClient
 from zt_broker.identity.verifier import IdentityVerifier
+from zt_broker.normalize.canonicalizer import canonicalize_args
 from zt_broker.observability.logging import get_logger
 from zt_broker.observability.metrics import render_prometheus_metrics
 from zt_broker.observability.tracing import PipelineTracer
@@ -63,6 +64,7 @@ def create_broker_runtime(
     """Assemble the broker dependency graph from validated settings."""
     catalog_dir = settings.resolve_catalog_dir()
     catalog = CatalogStore(catalog_dir)
+    _ = catalog.catalog_fingerprint()
     identity_verifier = IdentityVerifier(catalog=catalog)
     audit = AuditWriter(
         log_path=settings.zt_audit_log_path,
@@ -193,6 +195,8 @@ def build_asgi_app(runtime: BrokerRuntime) -> Starlette:
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         await runtime.upstream.connect()
         await runtime.approver.start()
+        # Pre-warm async worker pool and normalizer regexes before /readyz returns 200.
+        await asyncio.to_thread(canonicalize_args, {"query": "startup warmup"})
         stop_watch = asyncio.Event()
         watch_task = asyncio.create_task(runtime.policy_manager.watch_loop(stop_watch))
         runtime.ready = True

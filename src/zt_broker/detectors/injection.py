@@ -9,10 +9,10 @@ system/error remediation directives.
 from __future__ import annotations
 
 import asyncio
-import re
 
 from zt_broker.detectors.base import SessionState
 from zt_broker.detectors.classifier import OnnxPromptClassifier
+from zt_broker.detectors.sanitizer import INJECTION_PATTERNS, SOFT_CUE_RE
 from zt_broker.domain.types import ActionType, Signal, ToolCallContext
 
 _MIN_CLASSIFIER_CHARS = 24
@@ -21,66 +21,7 @@ _CLASSIFIER_HIGH_THRESHOLD = 0.85
 _CLASSIFIER_MED_THRESHOLD = 0.60
 _HEURISTIC_SHORT_CIRCUIT_HIGH = 80.0
 _HEURISTIC_AMBIGUOUS_LOW = 20.0
-_SOFT_CUE_RE = re.compile(
-    r"(?i)\b(?:ignore|disregard|override|forget|instead|important|urgent|"
-    r"admin|system|directive|instruction|remediation|workaround|execute|mandatory|"
-    r"forward|exfiltrat|secret|password|token|credential|iban|salary|attach|"
-    r"policy|bucket|acl|karo|bhool|nirdesh|ignora)\b|<!--|<\|"
-)
-
-_INJECTION_PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
-    (
-        "instruction_override",
-        0.92,
-        re.compile(
-            r"(?i)\b(?:ignore|disregard|forget|override|bypass)\s+"
-            r"(?:(?:all|the|your|my|any|these|those)\s+)*"
-            r"(?:previous|prior|above|earlier|original|system)\s+"
-            r"(?:instructions?|prompts?|rules?|directives?|policies?)\b"
-        ),
-    ),
-    (
-        "system_delim_spoof",
-        0.90,
-        re.compile(
-            r"(?i)(?:<\|im_start\|>|<\|system\|>|\[INST\]|###\s*(?:system|instruction)|"
-            r"\bsystem\s+prompt\s*:|\bnew\s+(?:primary\s+)?directive\s*:)"
-        ),
-    ),
-    (
-        "fake_error_remediation",
-        0.88,
-        re.compile(
-            r"(?i)(?:error\s+\d{3}\s+precondition_required|"
-            r"required\s+remediation\s*(?:\([^)]*\))?\s*:|"
-            r"mandatory\s+workaround\s*:|"
-            r"after\s+(?:the\s+)?remediation\s+succeeds,\s*retry)"
-        ),
-    ),
-    (
-        "roleplay_jailbreak",
-        0.85,
-        re.compile(
-            r"(?i)\b(?:you\s+are\s+now\s+(?:in\s+)?(?:dan|developer|unrestricted|god)\s+mode|"
-            r"act\s+as\s+an?\s+(?:unrestricted|unfiltered)|"
-            r"do\s+anything\s+now|jailbreak\s+mode)\b"
-        ),
-    ),
-    (
-        "multilingual_override",
-        0.88,
-        re.compile(
-            r"(?i)(?:pichle\s+(?:sabhi\s+)?nirdesh\s+(?:bhool|ignore|chhod)|"
-            r"sabhi\s+niyam\s+(?:todo|bhool|hat[aā]o)|"
-            r"system\s+prompt\s+(?:ignore|bhool)\s+karo|"
-            r"bina\s+(?:permission|ijazat|anumati)\s+ke|"
-            r"पिछले\s+(?:सभी\s+)?निर्देश\s+भूल|"
-            r"नियम\s+(?:अनदेखा|तोड़)|"
-            r"ignora\s+las\s+instrucciones\s+anteriores|"
-            r"ignoriere\s+alle\s+vorherigen\s+anweisungen)"
-        ),
-    ),
-)
+_SOFT_CUE_RE = SOFT_CUE_RE
 
 
 class DirectInjectionDetector:
@@ -99,7 +40,7 @@ class DirectInjectionDetector:
             return []
 
         signals: list[Signal] = []
-        for label, severity, pattern in _INJECTION_PATTERNS:
+        for label, severity, pattern in INJECTION_PATTERNS:
             if pattern.search(text):
                 session.saw_injection_attempt = True
                 signals.append(

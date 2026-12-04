@@ -4,8 +4,9 @@
 from zt_broker.detectors.base import Detector, DetectorBatchResult, DetectorRegistry, SessionState
 from zt_broker.detectors.classifier import OnnxPromptClassifier
 from zt_broker.detectors.dlp import DLPDetector
-from zt_broker.detectors.indirect_injection import IndirectInjectionDetector, sanitize_output
+from zt_broker.detectors.indirect_injection import IndirectInjectionDetector
 from zt_broker.detectors.injection import DirectInjectionDetector
+from zt_broker.detectors.sanitizer import sanitize_output, sanitize_tool_args
 from zt_broker.detectors.taint import SessionStore, TaintDetector
 from zt_broker.detectors.tool_abuse import ToolAbuseDetector
 
@@ -22,4 +23,5 @@ __all__ = [
     "TaintDetector",
     "ToolAbuseDetector",
     "sanitize_output",
+    "sanitize_tool_args",
 ]

@@ -147,6 +147,13 @@ class BrokerPipeline:
             STAGE_LATENCY_SECONDS.labels(stage="evaluate").observe(time.perf_counter() - t_eval)
 
         if decision.outcome == DecisionOutcome.BLOCK:
+            sanitizer_fn = getattr(self._evaluator, "sanitize_blocked_request", None)
+            if sanitizer_fn is not None:
+                sanitized = await sanitizer_fn(ctx, decision)
+                if sanitized is not None:
+                    ctx, decision = sanitized
+
+        if decision.outcome == DecisionOutcome.BLOCK:
             return await self._record_and_block(ctx=ctx, decision=decision, started=started)
 
         approved, step_up_block = await self._enforce_step_up(ctx, decision, started)

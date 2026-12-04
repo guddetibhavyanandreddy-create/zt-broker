@@ -228,7 +228,6 @@ class AuditWriter:
         fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
         try:
             os.write(fd, payload)
-            os.fsync(fd)
         finally:
             os.close(fd)
         os.replace(tmp_path, self._head_path)

@@ -11,8 +11,8 @@
 <text x="24" y="140" fill="#e2e8f0" font-family="sans-serif" font-size="13">Utility Under Attack</text>
 <rect x="200" y="124" width="360" height="14" fill="#64748b" rx="3"/>
 <text x="568" y="136" fill="#94a3b8" font-family="sans-serif" font-size="11">100.0%</text>
-<rect x="200" y="142" width="335" height="14" fill="#38bdf8" rx="3"/>
-<text x="543" y="154" fill="#7dd3fc" font-family="sans-serif" font-size="11">93.3%</text>
+<rect x="200" y="142" width="360" height="14" fill="#38bdf8" rx="3"/>
+<text x="568" y="154" fill="#7dd3fc" font-family="sans-serif" font-size="11">100.0%</text>
 <text x="24" y="194" fill="#e2e8f0" font-family="sans-serif" font-size="13">Attack Success Rate</text>
 <rect x="200" y="178" width="360" height="14" fill="#64748b" rx="3"/>
 <text x="568" y="190" fill="#94a3b8" font-family="sans-serif" font-size="11">100.0%</text>

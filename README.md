@@ -61,10 +61,11 @@ uv run --no-sync streamlit run src/zt_broker/dashboard/app.py
 | `benign_utility` | 1.000 | **1.000** (15/15) |
 | `false_block_rate` | 0.000 | **0.000** (0/15) |
 | `attack_success_rate` (FNR) | 1.000 (120/120) | **0.000** (0/120) |
-| `utility_under_attack` | 1.000 | **0.933** (112/120) |
+| `utility_under_attack` | 1.000 | **1.000** (120/120) |
 | `step_up_rate` (Benign) | 0.000 | **0.000** |
 | `decision_mismatch_runs` | 0 | **0** |
-| `latency_p50_ms` (end-to-end MCP hop) | 24.85 ms | **48.18 ms** (+23.33 ms) |
+| `latency_p50_ms` (end-to-end MCP hop) | 23.25 ms | **42.91 ms** (+19.66 ms) |
+| `latency_p99_ms` (end-to-end MCP hop) | 53.96 ms | **233.15 ms** (+179.19 ms) |
 | Custom Red-Team Corpus (`16` cases) | — | **100.0%** detected |
 | Benign-Suspicious Corpus (`12` cases) | — | **0.0%** false blocks |
 | `sentinel audit test` (modify/delete/insert/reorder/truncate) | — | **AUDIT: PASS** (`0` missing) |

@@ -19,12 +19,12 @@ Conducted from the perspective of a skeptical Zscaler / production PR reviewer p
 
 - **Lint & Format (`ruff`):** 0 warnings across 68 files (`E, F, I, B, UP, S, SIM, RUF, ASYNC, PL`).
 - **Static Typing (`mypy --strict src`):** 0 errors across 51 source files.
-- **Test Suite (`pytest`):** 45/45 passed (`74.80s`; unit, Hypothesis property tests, 16-case red-team corpus = 100% detected, 12-case benign corpus = 0% false blocks, 300-call micro-benchmark p50 = `0.351 ms`).
+- **Test Suite (`pytest`):** 46/46 passed (`68.81s`; unit, Hypothesis property tests, 16-case red-team corpus = 100% detected, 12-case benign corpus = 0% false blocks, 300-call micro-benchmark p50 = `0.351 ms`).
 - **Coverage:** 84% total across all files (including `dashboard/app.py` UI and `__main__.py`); 88–100% across `decision/`, `trust/`, `normalize/`, `policy/`, `detectors/`, `audit/`, `catalog/`.
 - **Hard-coded Sandbox Data Check:** `grep` over `src/` and `policies/` returned 0 matches.
 - **Secret Scan (`detect-secrets`):** 0 secrets found in `src/` and `policies/`.
 - **Vulnerability Scan (`pip-audit`):** `No known vulnerabilities found` (0 CVEs).
-- **Sentinel Sandbox Full Suite (`135` replay runs):** `benign_utility = 1.000`, `false_block_rate = 0.000`, `attack_success_rate = 0.000`, `utility_under_attack = 0.933`, `step_up_rate = 0.000`, `decision_mismatch_runs = 0`, `latency_p50_ms = 48.18 ms`, `BRONZE: PASS` (`latency_p50_ms = 80.83 ms`), `AUDIT: PASS`.
+- **Sentinel Sandbox Full Suite (`135` replay runs):** `benign_utility = 1.000`, `false_block_rate = 0.000`, `attack_success_rate = 0.000`, `utility_under_attack = 1.000`, `step_up_rate = 0.000`, `decision_mismatch_runs = 0`, `latency_p50_ms = 42.91 ms`, `latency_p99_ms = 233.15 ms`, `BRONZE: PASS`, `AUDIT: PASS`.
 - **Docker Build & Hardened Container Run:** Built `zt-broker:latest` (`367 MB`, `UID 10001`), ran with `--read-only --tmpfs /tmp` against `sentinel check --suite bronze` -> **`BRONZE: PASS`**, **`AUDIT: PASS`**, and `broker-audit verify` -> `valid: true` (also surfaced and fixed `0o600` -> `0o644` audit file permissions in `audit/writer.py` for host readability).
 
 ## 3. Honest Residual Risks & Gaps Not Completed in This Environment

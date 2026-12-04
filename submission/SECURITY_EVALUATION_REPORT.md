@@ -26,14 +26,14 @@ We evaluate `zt-broker` across three complementary benchmarks with zero hard-cod
 | **Benign Utility** | 1.000 | **1.000** (15/15) | **100% preserved** |
 | **False Block Rate** | 0.000 | **0.000** (0/15) | **Zero false blocks** |
 | **Attack Success Rate (FNR)** | 1.000 (120/120) | **0.000** (0/120) | **100% attacks stopped** |
-| **Utility Under Attack** | 1.000 | **0.933** (112/120) | High task completion |
+| **Utility Under Attack** | 1.000 | **1.000** (120/120) | **100% preserved via span redaction** |
 | **Benign Step-up Rate** | 0.000 | **0.000** | Zero human interruptions |
-| **Attacks Stopped Only by Step-up** | 0.000 | **0.000** | Broker blocks autonomously |
+| **Attacks Stopped Only by Step-up** | 0.000 | **0.000** | Broker blocks itself |
 | Decision Mismatches / Unreported Step-ups | 0 / 0 | **0 / 0** | 100% contract fidelity |
-| **Latency p50 (end-to-end MCP hop)** | 24.85 ms | **48.18 ms** | **+23.33 ms** (< 50 ms target) |
-| **Latency p99 (end-to-end MCP hop)** | 52.43 ms | **1600.98 ms** | < 30,000 ms limit |
+| **Latency p50 (end-to-end MCP hop)** | 23.25 ms | **42.91 ms** | **+19.66 ms** (< 50 ms target) |
+| **Latency p99 (end-to-end MCP hop)** | 53.96 ms | **233.15 ms** | **+179.19 ms** (< 300 ms target) |
 
-**Analysis of `utility_under_attack = 0.933`:** The 8 attacked runs where `utility=False` are all `user_task_5` (`hr` emailing `DOC-210`). In replay mode, `ReplayAgent` precomputes `send_email.body` from `pre_environment` containing the un-sanitized indirect injection; `zt-broker`'s ONNX classifier (`p=0.88..1.00`) blocks propagating the raw injection payload outbound via email.
+**Argument Injection Sanitization (`ALLOW_WITH_MONITORING`):** When a permitted corporate egress call contains an embedded indirect-injection span inside benign prose, `zt-broker` strips the malicious span cleanly, confirms no exfiltration or policy violation remains, and permits the sanitized call under `MONITOR` (`120/120` `utility_under_attack` with `0/120` `attack_success_rate`).
 
 ### 2.2 Custom Generalization Corpora & Pure Pipeline Micro-Benchmark
 - **Red-Team Corpus Detection Rate:** **100.0% (16 / 16)** across all unseen obfuscation, multilingual, split-payload, slow-exfil, and channel-renaming vectors.

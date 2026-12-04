@@ -59,7 +59,12 @@ class TaintDetector:
         """Escalate when session taint conflicts with egress or privileged writes."""
         signals: list[Signal] = []
 
-        if session.saw_injection_attempt and ctx.action in (ActionType.WRITE, ActionType.EGRESS):
+        prior_inj = (
+            session.saw_injection_attempt
+            if session.last_req_prior_injection is None
+            else session.last_req_prior_injection
+        )
+        if prior_inj and ctx.action in (ActionType.WRITE, ActionType.EGRESS):
             signals.append(
                 Signal(
                     detector=self.name,

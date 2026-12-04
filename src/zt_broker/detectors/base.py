@@ -20,6 +20,7 @@ class SessionState:
     max_classification_read: Classification = Classification.PUBLIC
     saw_external_content: bool = False
     saw_injection_attempt: bool = False
+    last_req_prior_injection: bool | None = None
     saw_sanitized_injection: bool = False
     vendor_bank_modified: bool = False
     vendor_bank_accounts: set[str] = field(default_factory=set)
