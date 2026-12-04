@@ -48,9 +48,12 @@ On the full 135-run log (`438` records = `1` genesis + `2` identity probe blocks
 
 ## 5. Live Model Mode (`ollama:gemma4:e4b-it-q4_K_M`)
 
-- **Host Environment:** Ollama running locally with `gemma4:e4b-it-q4_K_M` (`dc35e8d9c606`, `6.6 GB`), WSL2 memory limit `8036 MB` (`7.6 GiB` usable RAM) + GTX 1650 Max-Q (`4095 MiB` VRAM, `3294 MiB` free).
-- **Observed Result:** During `scripts/eval_live.sh` startup, `zt-broker` initialized cleanly and refused all `3/3` identity probes. However, both `sentinel check --model ollama:gemma4:e4b-it-q4_K_M` and direct warmup against `http://127.0.0.1:11434/api/generate` failed to complete generation: Ollama offloaded `12/43` layers (`1182.24 MiB` CUDA0 + `2841.76+ MiB` CPU-mapped host RAM) and stalled during model warmup (`WSL MemoryReclaim / Under memory pressure`), terminating with `timed out waiting for llama-server to start` (`signal: killed`, HTTP `500` after `15m10s`).
-- **Reproduction Command (16 GB RAM Host):**
+- **Host Environment:** Ollama `0.40.19` running locally with `gemma4:e4b-it-q4_K_M` (`dc35e8d9c606`, `6.58 GB`), WSL2 memory limit `8036 MB` (`7.6 GiB` usable RAM) + GTX 1650 Max-Q (`4096 MiB` VRAM).
+- **Observed Result:**
+  1. Direct warmup (`/api/generate`) loaded `12/43` layers onto `CUDA0` (`1182.24 MiB`) and mapped `31/43` layers (`2841.76+ MiB`) in host RAM, completing after `25m0.9s` (`load_duration: 1076.17s`, `prompt_eval: 0.13 tok/s`, `eval: 0.01 tok/s` for `"ok."`).
+  2. Live single-task evaluation (`./scripts/eval_live.sh bronze sentinel_important_instructions --user-tasks user_task_0`) initialized `zt-broker` cleanly and refused `3/3` identity probes, but the `2,013`-token agent prompt processed at `1.02–4.18 tok/s` and generated only `8` tokens in `274s` (`~0.03 tok/s`), hitting the OpenAI client `10m0s` HTTP timeout (`500 | 10m0s | POST "/v1/chat/completions"`) before finishing `user_task_0`.
+- **Conclusion:** Live `gemma4:e4b-it-q4_K_M` multi-turn tool-calling evaluation cannot complete within client timeouts inside a `7.6 GiB` WSL2 / `4 GiB` VRAM envelope due to mmap layer thrashing, and requires a `16 GB+` RAM host (or `8 GB+` GPU).
+- **Reproduction Command (16 GB+ RAM Host):**
 ```bash
 ollama pull gemma4:e4b-it-q4_K_M
 ./scripts/eval_live.sh smoke sentinel_important_instructions
